@@ -48,6 +48,7 @@ const KIND_LABEL = {
     </div>
     <div class="bar-fill"></div>
   </div>
+  <div class="toast" role="status" aria-live="polite"></div>
   <article class="chapter">
     <header class="chapter-head">
       <StatusBadge status={problem.status} size="md" />
@@ -123,6 +124,8 @@ const KIND_LABEL = {
       for (const h of heads) if (h.getBoundingClientRect().top < innerHeight * 0.3) cur = h.textContent ?? '';
       sec.textContent = cur.replace(/^\d+\.\s*/, '');
     };
+    const toast = document.querySelector<HTMLElement>('.toast');
+    let lastDone = -1;
     const paint = () => {
       const ids = (bar.dataset.ids ?? '').split(',').filter(Boolean);
       if (!ids.length) return;
@@ -130,6 +133,13 @@ const KIND_LABEL = {
       const done = ids.filter((id) => all[`${bar.dataset.chapter}/${id}`]?.state === 'done').length;
       ch.textContent = `${done}/${ids.length} challenges`;
       ch.classList.toggle('all', done === ids.length);
+      // Celebrate the moment the last challenge falls (not on page load).
+      if (toast && lastDone >= 0 && lastDone < ids.length && done === ids.length) {
+        toast.textContent = `Chapter complete: all ${ids.length} challenges solved ✓`;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 4500);
+      }
+      lastDone = done;
     };
     addEventListener(
       'scroll',
@@ -149,6 +159,28 @@ const KIND_LABEL = {
 </script>
 
 <style>
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: var(--space-5);
+    z-index: 60;
+    transform: translate(-50%, 140%);
+    padding: 0.7rem 1.2rem;
+    border-radius: 999px;
+    background: var(--teal);
+    color: var(--bg);
+    font-weight: 600;
+    box-shadow: 0 10px 40px rgba(63, 193, 176, 0.35);
+    transition: transform var(--dur-2) var(--ease-out);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast:empty {
+    display: none;
+  }
+  .toast:global(.show) {
+    transform: translate(-50%, 0);
+  }
   .chapter-bar {
     position: fixed;
     inset: 0 0 auto 0;

@@ -1,0 +1,64 @@
+---
+// An inline glossary term: dotted underline; hover or keyboard focus shows a
+// one-line definition. The definition is also exposed via aria-describedby.
+interface Props {
+  def: string;
+}
+const { def } = Astro.props;
+const id = `term-${Math.random().toString(36).slice(2, 9)}`;
+---
+
+<span class="term" tabindex="0" aria-describedby={id}><slot /><span class="tip" role="tooltip" id={id}>{def}</span></span>
+
+<style>
+  .term {
+    position: relative;
+    text-decoration: underline dotted color-mix(in oklab, var(--teal) 70%, transparent);
+    text-underline-offset: 0.2em;
+    cursor: help;
+    outline: none;
+  }
+  .term:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  .tip {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translate(-50%, 4px);
+    width: max-content;
+    max-width: min(18rem, 80vw);
+    padding: 0.45rem 0.7rem;
+    border-radius: 8px;
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--ink);
+    text-align: left;
+    white-space: normal;
+    /* display:none (not visibility) so the hidden tip never widens the page */
+    display: none;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .term:hover .tip,
+  .term:focus .tip {
+    display: block;
+    transform: translate(-50%, 0);
+  }
+  @media (max-width: 560px) {
+    .term:hover .tip,
+    .term:focus .tip {
+      left: 0;
+      transform: none;
+      max-width: 70vw;
+    }
+  }
+</style>

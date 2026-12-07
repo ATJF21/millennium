@@ -2,6 +2,19 @@
 
 Decisions made without asking. Newest first within each pass.
 
+## Iteration 2 — second round (2026-12-07)
+
+- **"Listen to the zeros"** (`ZeroChord.tsx`). The oscillating part of (ψ(x) − x)/√x is a sum
+  of pure waves in log x, so playing it with log x as time turns each zero into a pure tone.
+  Time is rescaled so zero #1 sounds at 110 Hz; loudness is 2/|ρ|; phases are not reproduced.
+  All of this is stated in the footnote. Sound only plays after a click, and the master gain
+  is capped at 0.22.
+- **Glossary terms** (`<Term def="…">`). These are hover/focus tooltips for harmonic series,
+  complex-differentiable, prime power, Big-O and meromorphic. Hidden tips use `display:none`
+  so they never widen the page on mobile.
+- **Chapter-complete toast.** It appears only at the moment the last challenge is solved,
+  not on page load.
+
 ## Iteration 1 — fun, clarity, coverage, cool (2026-12-07)
 
 - **Home emblems.** Each tile has a small live canvas (`src/scripts/glyphs.ts`, vanilla,
