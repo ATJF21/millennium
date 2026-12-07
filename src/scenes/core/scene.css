@@ -24,6 +24,30 @@
   overflow: hidden;
   touch-action: pan-y;
 }
+/* Before the island hydrates the stage is empty: show a soft shimmer. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene-stage:empty::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in oklab, var(--blue) 8%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 250% 100%;
+    animation: stage-shimmer 1.6s linear infinite;
+  }
+}
+@keyframes stage-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
 .scene-hero .scene-stage {
   /* Keep the whole hero picture above the fold on short laptop screens. */
   max-height: max(300px, calc(100svh - 380px));

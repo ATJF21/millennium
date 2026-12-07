@@ -10,6 +10,7 @@
 // condition holds (e.g. from an effect that reads scene state).
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Burst } from './Burst.tsx';
 import { type ProgressEntry, readProgress, writeProgress } from './progress.ts';
 import './challenge.css';
 
@@ -35,6 +36,11 @@ export function Challenge({ chapter, id, title, goal, takeaway, scoreLabel, chil
   const key = `${chapter}/${id}`;
   const [entry, setEntry] = useState<ProgressEntry | null>(null);
   const [justWon, setJustWon] = useState<{ score?: number; takeaway?: ReactNode } | null>(null);
+  const [bursts, setBursts] = useState(0);
+  const [showBurst, setShowBurst] = useState(false);
+  useEffect(() => {
+    if (bursts > 0) setShowBurst(true);
+  }, [bursts]);
 
   useEffect(() => {
     setEntry(readProgress()[key] ?? null);
@@ -59,6 +65,7 @@ export function Challenge({ chapter, id, title, goal, takeaway, scoreLabel, chil
         if (prev && (opts.score ?? 0) <= (prev.score ?? 0)) return prev;
         return opts;
       });
+      setBursts((n) => n + 1);
       const prev = readProgress()[key];
       const best = Math.max(prev?.best ?? -Infinity, opts.score ?? -Infinity);
       const next: ProgressEntry = { state: 'done', ...(Number.isFinite(best) ? { best } : {}) };
@@ -85,6 +92,7 @@ export function Challenge({ chapter, id, title, goal, takeaway, scoreLabel, chil
 
   return (
     <section className={`challenge challenge-${status}`} aria-labelledby={headingId}>
+      {showBurst && <Burst key={bursts} onDone={() => setShowBurst(false)} />}
       <header className="challenge-head">
         <div className="challenge-titles">
           <span className="challenge-kicker">Challenge</span>

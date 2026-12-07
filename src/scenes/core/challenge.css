@@ -1,4 +1,5 @@
 .challenge {
+  position: relative;
   max-width: var(--wide);
   margin: 0;
   padding: var(--space-4);
@@ -85,6 +86,19 @@
   .challenge-takeaway p {
     animation: challenge-in var(--dur-2) var(--ease-out);
   }
+}
+.challenge-burst {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+.challenge-done {
+  transition: box-shadow var(--dur-3) var(--ease-out);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--teal) 25%, transparent),
+    0 0 48px -12px color-mix(in oklab, var(--teal) 35%, transparent);
 }
 .sniper-result {
   position: absolute;
