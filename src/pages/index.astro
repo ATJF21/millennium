@@ -6,6 +6,7 @@ import { getCollection } from 'astro:content';
 import Base from '~/layouts/Base.astro';
 import StatusBadge from '~/components/StatusBadge.astro';
 import { problems } from '~/data/problems';
+import { CHALLENGES } from '~/data/challenges';
 import { url } from '~/lib/url';
 
 const available = new Set((await getCollection('chapters')).map((c) => c.id));
@@ -38,6 +39,14 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
               <span class="foot">
                 <StatusBadge status={p.status} />
                 {!live && <span class="soon-label">Chapter in progress</span>}
+                {live && CHALLENGES[p.slug] && (
+                  <span
+                    class="progress"
+                    data-chapter={p.slug}
+                    data-ids={CHALLENGES[p.slug].join(',')}
+                    hidden
+                  />
+                )}
               </span>
             </Tag>
           </li>
@@ -46,6 +55,26 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
     }
   </ul>
 </Base>
+
+<script>
+  // Challenge progress from localStorage. Shown only if storage is readable;
+  // the page is complete without it.
+  import { readProgress } from '~/scenes/core/progress';
+  function paint() {
+    const all = readProgress();
+    document.querySelectorAll<HTMLElement>('.progress[data-chapter]').forEach((el) => {
+      const ids = (el.dataset.ids ?? '').split(',').filter(Boolean);
+      const done = ids.filter((id) => all[`${el.dataset.chapter}/${id}`]?.state === 'done').length;
+      el.textContent = `${done}/${ids.length} challenges`;
+      el.setAttribute('aria-label', `${done} of ${ids.length} challenges completed`);
+      el.classList.toggle('all', done === ids.length);
+      el.hidden = false;
+    });
+  }
+  paint();
+  window.addEventListener('pageshow', paint);
+  window.addEventListener('storage', paint);
+</script>
 
 <style>
   .intro {
@@ -109,6 +138,14 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+  }
+  .progress {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--ink-muted);
+  }
+  .progress.all {
+    color: var(--teal);
   }
   .soon-label {
     font-size: var(--step--1);
