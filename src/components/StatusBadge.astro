@@ -1,0 +1,48 @@
+---
+import { STATUS_LABEL, type Status } from '~/data/problems';
+interface Props {
+  status: Status;
+  size?: 'sm' | 'md';
+}
+const { status, size = 'sm' } = Astro.props;
+---
+
+<span class:list={['badge', status, size]}>
+  <span class="dot" aria-hidden="true"></span>
+  {STATUS_LABEL[status]}
+</span>
+
+<style>
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.2em 0.7em;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    line-height: 1.6;
+  }
+  .md {
+    font-size: 0.9rem;
+  }
+  .dot {
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .solved {
+    color: var(--teal);
+  }
+  .active {
+    color: var(--gold);
+  }
+  .unsolved {
+    color: var(--ink-muted);
+  }
+</style>

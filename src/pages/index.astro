@@ -1,0 +1,117 @@
+---
+// Interim home page: the full version (intro on the Clay Institute, final
+// tile design) comes in the last phase. Chapters not yet written render as
+// non-link tiles.
+import { getCollection } from 'astro:content';
+import Base from '~/layouts/Base.astro';
+import StatusBadge from '~/components/StatusBadge.astro';
+import { problems } from '~/data/problems';
+import { url } from '~/lib/url';
+
+const available = new Set((await getCollection('chapters')).map((c) => c.id));
+---
+
+<Base
+  title="The Seven"
+  description="Interactive, intuition-first explanations of the seven Clay Millennium Prize Problems."
+>
+  <section class="intro">
+    <h1>The Seven</h1>
+    <p class="lede">
+      In 2000 the Clay Mathematics Institute named seven problems and offered a million dollars for
+      each solution. One has been solved. These pages try to make every one of them feel
+      understandable, with pictures you can play with before the formulas show up.
+    </p>
+  </section>
+
+  <ul class="tiles" role="list">
+    {
+      problems.map((p, i) => {
+        const live = available.has(p.slug);
+        const Tag = live ? 'a' : 'div';
+        return (
+          <li>
+            <Tag class:list={['tile', { soon: !live }]} href={live ? url(p.slug) : undefined}>
+              <span class="num">{String(i + 1).padStart(2, '0')}</span>
+              <h2>{p.title}</h2>
+              <p>{p.hook}</p>
+              <span class="foot">
+                <StatusBadge status={p.status} />
+                {!live && <span class="soon-label">Chapter in progress</span>}
+              </span>
+            </Tag>
+          </li>
+        );
+      })
+    }
+  </ul>
+</Base>
+
+<style>
+  .intro {
+    max-width: var(--measure);
+    margin: var(--space-7) auto var(--space-6);
+    padding: 0 var(--space-4);
+  }
+  .lede {
+    margin-top: var(--space-4);
+    font-family: var(--font-serif);
+    font-size: var(--step-1);
+    line-height: 1.45;
+    color: var(--ink-muted);
+  }
+  .tiles {
+    list-style: none;
+    max-width: var(--wide);
+    margin: 0 auto;
+    padding: 0 var(--space-4);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: var(--space-4);
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    height: 100%;
+    padding: var(--space-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    color: var(--ink);
+    text-decoration: none;
+    transition:
+      border-color var(--dur-1) var(--ease),
+      transform var(--dur-1) var(--ease);
+  }
+  a.tile:hover {
+    border-color: var(--blue);
+    color: var(--ink);
+    transform: translateY(-2px);
+  }
+  .tile.soon {
+    opacity: 0.62;
+  }
+  .num {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--gold);
+  }
+  .tile h2 {
+    font-size: var(--step-2);
+  }
+  .tile p {
+    color: var(--ink-muted);
+    flex: 1;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .soon-label {
+    font-size: var(--step--1);
+    color: var(--ink-faint);
+  }
+</style>

@@ -1,0 +1,224 @@
+---
+title: The Riemann Hypothesis
+description: How the zeros of one complex function control the primes, built up from interactive pictures and real computations.
+prereqs: [complex-numbers, primes, series, analytic-continuation]
+reading:
+  - title: 'Problems of the Millennium: the Riemann Hypothesis'
+    authors: Enrico Bombieri
+    venue: Clay Mathematics Institute (official problem description)
+    year: 2000
+    url: https://www.claymath.org/wp-content/uploads/2022/05/riemann.pdf
+    kind: official
+  - title: Riemann Hypothesis (problem page)
+    authors: Clay Mathematics Institute
+    url: https://www.claymath.org/millennium/riemann-hypothesis/
+    kind: official
+  - title: Ueber die Anzahl der Primzahlen unter einer gegebenen Grösse
+    authors: Bernhard Riemann
+    venue: Monatsberichte der Berliner Akademie
+    year: 1859
+    url: https://www.maths.tcd.ie/pub/HistMath/People/Riemann/Zeta/
+    kind: primary
+    note: The original eight-page paper, transcribed by D. R. Wilkins, with an English translation.
+  - title: Prime Numbers and the Riemann Hypothesis
+    authors: Barry Mazur and William Stein
+    venue: Cambridge University Press
+    year: 2016
+    url: https://wstein.org/rh/
+    kind: book
+    note: The closest thing to this chapter in book form. Short, visual, and it builds up the explicit formula carefully.
+  - title: Riemann’s Zeta Function
+    authors: H. M. Edwards
+    venue: Academic Press (Dover reprint 2001)
+    year: 1974
+    kind: book
+    note: Reads Riemann’s paper line by line. The standard next step after this chapter.
+  - title: The Riemann hypothesis is true up to 3·10¹²
+    authors: Dave Platt and Tim Trudgian
+    venue: Bulletin of the London Mathematical Society
+    year: 2021
+    url: https://arxiv.org/abs/2004.09765
+    kind: paper
+  - title: More than five-twelfths of the zeros of ζ are on the critical line
+    authors: Kyle Pratt, Nicolas Robles, Alexandru Zaharescu and Dirk Zeindler
+    venue: Research in the Mathematical Sciences 7
+    year: 2020
+    url: https://arxiv.org/abs/1802.10521
+    kind: paper
+  - title: New large value estimates for Dirichlet polynomials
+    authors: Larry Guth and James Maynard
+    venue: arXiv preprint
+    year: 2024
+    url: https://arxiv.org/abs/2405.20552
+    kind: paper
+  - title: Tables of zeros of the Riemann zeta function
+    authors: Andrew Odlyzko
+    url: https://www-users.cse.umn.edu/~odlyzko/zeta_tables/index.html
+    kind: data
+    note: Published high-precision zeros. The first ten zeros computed for this site agree with the published values to all ten digits we keep.
+---
+
+import Callout from '~/components/Callout.astro';
+import { ExplicitFormulaHero, ExplicitFormulaScene } from '~/scenes/riemann/ExplicitFormula.tsx';
+import { PrimeStaircase } from '~/scenes/riemann/PrimeStaircase.tsx';
+import { EulerProduct } from '~/scenes/riemann/EulerProduct.tsx';
+import { ZetaLandscape } from '~/scenes/riemann/ZetaLandscape.tsx';
+import { CriticalLine } from '~/scenes/riemann/CriticalLine.tsx';
+
+## A picture first
+
+<ExplicitFormulaHero client:visible={{ rootMargin: '200px' }} />
+
+The gold staircase is built from nothing but prime numbers. It jumps at 2, 3, 4, 5, 7, 8, 9, 11, … : every prime and every prime power. The blue curve is built from nothing but a list of numbers that look unrelated, the places where a certain complex function equals zero. Add enough of those, and blue lands on gold.
+
+This chapter is about why that works. The Riemann Hypothesis is a single claim about where those zeros live. If it's true, it pins down how far the primes can stray from their average behavior.
+
+## Building intuition
+
+### 1. The primes thin out, predictably
+
+Write π(x) for the number of primes up to x. Up close, π(x) is a jagged staircase and it's hard to predict where the next step comes. From far away, the steps blur into a smooth curve.
+
+<PrimeStaircase client:visible={{ rootMargin: '200px' }} />
+
+Around 1792, the teenage Gauss guessed that near a large number x, roughly one in every $\log x$ numbers is prime. Adding up that density gives the **logarithmic integral**
+
+$$
+\blue{\operatorname{Li}(x)} = \int_2^x \frac{dt}{\log t}.
+$$
+
+The **Prime Number Theorem** (Hadamard and de la Vallée Poussin, 1896) proves that $\gold{\pi(x)} / \blue{\operatorname{Li}(x)} \to 1$. That says the *percentage* error tends to zero. It says nothing about how big the *actual* error $\gold{\pi(x)} - \blue{\operatorname{Li}(x)}$ can get. Riemann's question is about that error.
+
+### 2. Euler’s bridge: one function that knows the primes
+
+Here is a function that looks like it has nothing to do with primes:
+
+$$
+\zeta(s) = \blue{\sum_{n=1}^{\infty} \frac{1}{n^s}} = 1 + \frac{1}{2^s} + \frac{1}{3^s} + \cdots \qquad (s > 1).
+$$
+
+Euler noticed in 1737 that it can be rewritten as a product over the primes:
+
+$$
+\blue{\sum_{n=1}^{\infty} \frac{1}{n^s}} = \gold{\prod_{p \text{ prime}} \frac{1}{1 - p^{-s}}}.
+$$
+
+To see why, expand each factor as a geometric series $1 + p^{-s} + p^{-2s} + \cdots$ and multiply them all out. Each term you get is $1/n^s$ for some product $n$ of prime powers. Because every integer factors into primes in exactly one way, each $n$ shows up exactly once.
+
+<EulerProduct client:visible={{ rootMargin: '200px' }} />
+
+Try $s = 1$. The sum becomes the harmonic series, which grows without bound. A finite product of finite factors can't do that, so there must be infinitely many primes. In the identity, the left side is about all the integers, the right side is about only the primes, and ζ connects the two.
+
+### 3. Letting s be complex
+
+Riemann's move in 1859 was to let $s$ be a **complex** number, $s = \sigma + it$. For $\sigma > 1$ the series still converges, because $|n^{-s}| = n^{-\sigma}$. The $it$ part only spins each term around: $n^{-it} = e^{-it \log n}$.
+
+The series diverges for $\sigma \le 1$, but there turns out to be exactly one smooth (complex-differentiable) way to extend ζ to the whole plane. The extension's only bad point is a pole at $s = 1$. This is **analytic continuation**. Its values to the left of 1 aren't sums of $1/n^s$ anymore. They are the values of the unique smooth function that agrees with the series where the series makes sense.
+
+<Callout kind="roughly">
+  <p>
+    “Unique” is doing real work here. A complex-differentiable function is so rigid that its values on any small region determine it everywhere. So there is no choice involved in extending ζ. We
+    compute the extension below using Euler–Maclaurin summation together with Riemann’s
+    functional equation, which relates $\zeta(s)$ to $\zeta(1-s)$.
+  </p>
+</Callout>
+
+Below is the actual ζ(s), computed point by point.
+
+<ZetaLandscape client:visible={{ rootMargin: '200px' }} />
+
+The picture has three kinds of special points:
+
+- **The pole** at $s = 1$, where ζ blows up. That's the harmonic series again.
+- **Trivial zeros** at $s = -2, -4, -6, \ldots$ They come from a sine factor in the functional equation and are well understood.
+- **Nontrivial zeros**: every other zero. All of them lie in the **critical strip** $0 < \sigma < 1$, between the two dashed lines, and they are symmetric about the **critical line** $\sigma = \tfrac12$.
+
+### 4. Every zero found so far is on the line
+
+Switch the landscape to the *First zero* view. The colors swirl around a single point at about $\tfrac12 + 14.1347i$. The next zeros are at heights $21.022$, $25.011$, $30.425$, … and all of them sit exactly on the line.
+
+<CriticalLine client:visible={{ rootMargin: '200px' }} />
+
+The path for $\sigma = \tfrac12$ hits the origin over and over. For $\sigma = 0.6$, or any value other than $\tfrac12$, it comes close but never touches. The Riemann Hypothesis says that this pattern holds forever.
+
+### 5. The zeros are the music of the primes
+
+Back to the hero picture. It works because of the **explicit formula**, which Riemann sketched and von Mangoldt proved in 1895. It is cleanest for a weighted prime count: Chebyshev's function $\gold{\psi(x)}$, which jumps by $\log p$ at every prime power $p^k$. For $x > 1$ not a prime power:
+
+$$
+\gold{\psi(x)} = \brown{x} \;-\; \blue{\sum_{\rho} \frac{x^{\rho}}{\rho}} \;-\; \log 2\pi \;-\; \tfrac12 \log\!\left(1 - x^{-2}\right).
+$$
+
+The sum runs over the nontrivial zeros $\rho$. If $\rho = \tfrac12 + i\gamma$, then pairing $\rho$ with its mirror image $\bar\rho$ gives a real wave:
+
+$$
+\frac{x^{\rho}}{\rho} + \frac{x^{\bar\rho}}{\bar\rho} = \frac{2\sqrt{x}}{\tfrac14 + \gamma^2}\Big(\tfrac12\cos(\gamma \log x) + \gamma \sin(\gamma \log x)\Big).
+$$
+
+Each zero contributes one oscillation, with frequency $\gamma$ in $\log x$ and amplitude about $2\sqrt{x}/\gamma$. Add them up and you get the staircase.
+
+<ExplicitFormulaScene client:visible={{ rootMargin: '200px' }} />
+
+Now look at the **amplitude**. A zero at $\beta + i\gamma$ gives a wave of size about $x^{\beta}$. If every $\beta$ equals $\tfrac12$, every wave grows like $\sqrt{x}$, and the error in the prime count stays near $\sqrt{x}$. If even one zero sat at $\beta = 0.8$, its wave would grow like $x^{0.8}$ and swamp all the others. The primes would then have a large, systematic bias. So the Riemann Hypothesis amounts to the statement that the primes are as evenly spread as they could be.
+
+<Callout kind="roughly">
+  <p>
+    We use ψ(x) rather than π(x) because its explicit formula is the simplest. Riemann’s original
+    formula for π(x) has the same structure, with each wave replaced by a term built from Li. The
+    sum over zeros converges only conditionally. It has to be summed in order of increasing γ, which
+    is what the slider does.
+  </p>
+</Callout>
+
+## The precise statement
+
+The Riemann zeta function is defined for $\operatorname{Re}(s) > 1$ by
+
+$$
+\zeta(s) = \sum_{n=1}^{\infty} \frac{1}{n^s}.
+$$
+
+It extends to a meromorphic function on all of $\mathbb{C}$. The only pole is a simple pole at $s = 1$. The extension satisfies the functional equation
+
+$$
+\xi(s) = \xi(1-s), \qquad \text{where } \xi(s) = \tfrac12\, s(s-1)\, \pi^{-s/2}\, \Gamma\!\left(\tfrac{s}{2}\right) \zeta(s).
+$$
+
+ζ vanishes at $s = -2, -4, -6, \ldots$ (the trivial zeros). Every other zero lies in the strip $0 < \operatorname{Re}(s) < 1$.
+
+> **The Riemann Hypothesis.** Every nontrivial zero of $\zeta(s)$ has real part $\tfrac12$.
+
+That is the whole statement. Bombieri's official problem description gives this formulation, along with the equivalent statement in terms of primes:
+
+$$
+\pi(x) = \operatorname{Li}(x) + O\!\left(\sqrt{x}\,\log x\right),
+$$
+
+which von Koch proved equivalent to RH in 1901.
+
+## Why it’s hard
+
+Plenty of evidence points toward RH, but none of it comes close to a proof.
+
+- **Numerical evidence.** Clay's problem page notes that the first ten trillion zeros have been checked. Platt and Trudgian (2021) rigorously verified that every zero with $0 < \gamma \le 3 \cdot 10^{12}$ lies on the line. The trouble is that number theory is full of patterns that hold for astronomically long stretches and then fail. In fact, $\pi(x) < \operatorname{Li}(x)$ for every $x$ anyone has ever computed, yet Littlewood proved in 1914 that the inequality flips infinitely often.
+- **Partial results.** Hardy (1914) proved that infinitely many zeros lie on the line. Selberg (1942) proved that a positive proportion do. Later work raised the proportion to more than a third (Levinson, 1974), more than two-fifths (Conrey, 1989), and more than five-twelfths (Pratt, Robles, Zaharescu and Zeindler, 2020). That is still far from *all*.
+- **No zero-free strip is known.** Mathematicians can't even prove that the zeros avoid $\operatorname{Re}(s) > 0.999$. The known zero-free regions get thinner as $t$ grows. In 2024, Guth and Maynard proved new limits on how many zeros could lie far from the line, the first real improvement on a bound Ingham proved in 1940. It was a celebrated result, and it still leaves room for zeros off the line.
+- **Two worlds collide.** ζ mixes *addition* (the sum over $n$) with *multiplication* (the product over $p$). Most of our tools handle one or the other, not both at once.
+- **A proved analogue.** For curves over finite fields, the matching "Riemann hypothesis" is a theorem, proved by Weil in the 1940s and extended by Deligne in 1974. Those proofs rely on geometry: the zeros come from a linear operator (Frobenius) acting on a space. For ζ itself, nobody has found the corresponding space or operator. The Hilbert–Pólya idea is that the zeros might be the eigenvalues of some self-adjoint operator. Since Montgomery (1973), the zeros have been known to be statistically spaced like eigenvalues of large random matrices, which supports the idea, but the operator itself is still missing.
+
+<Callout kind="update">
+  <p>
+    As of 6 December 2026, the Clay Institute’s Millennium Problems page lists the Riemann
+    Hypothesis under <em>Active problems</em> rather than <em>Unsolved problems</em>. Clay’s problem page gives no reason for the change. We have not found a peer-reviewed proof. Clay’s rules
+    require a solution to be published and generally accepted for two years before the prize is
+    considered. We will update this note when there is a primary source to cite.
+  </p>
+</Callout>
+
+## What a proof would mean
+
+- **The best possible error term for primes.** RH gives $|\pi(x) - \operatorname{Li}(x)| < \frac{1}{8\pi}\sqrt{x}\,\log x$ for all $x \ge 2657$ (Schoenfeld, 1976). That is a guarantee about every prime, not just an asymptotic trend.
+- **Primes in short intervals.** RH implies that the gap after a prime $p$ is at most a constant times $\sqrt{p}\,\log p$ (Cramér, 1920).
+- **Hundreds of conditional theorems become unconditional.** Many results in number theory are proved "assuming RH" or its generalization to other L-functions (GRH). One example: Miller's 1976 primality test runs in polynomial time and is fully deterministic, if GRH holds.
+- **Surprising equivalent forms.** RH is equivalent to purely elementary statements. One is Robin's criterion (1984): $\sigma(n) < e^{\gamma}\, n \log\log n$ for every $n > 5040$, where $\sigma(n)$ is the sum of the divisors of $n$.
+- **New mathematics.** A proof would almost certainly need new ideas. If it produced the operator Hilbert and Pólya hoped for, it would also explain *why* the zeros look like random-matrix eigenvalues.
