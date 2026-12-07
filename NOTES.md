@@ -2,6 +2,28 @@
 
 Decisions made without asking. Newest first within each pass.
 
+## Iteration 1 — fun, clarity, coverage, cool (2026-12-07)
+
+- **Home emblems.** Each tile has a small live canvas (`src/scripts/glyphs.ts`, vanilla,
+  no React). Where cheap, they're drawn from the real object: the Riemann one uses the
+  explicit formula with real zeros, BSD uses real chord-and-tangent addition on
+  y² = x³ − x + 1, and the P vs NP tour uses only edges of the drawn graph. They pause
+  off-screen and draw one still frame under reduced motion.
+- **Sticky chapter bar.** Shows the title, the current section and the challenge count, with
+  a gradient reading-progress line. It's `aria-hidden` because it duplicates the TOC and
+  headings.
+- **Win burst.** A 1.4 s canvas spark burst plus a teal glow on the card when a challenge is
+  won. Skipped under reduced motion.
+- **Scroll reveals.** CSS-only (`animation-timeline: view()`), so browsers without support
+  just show the scenes. Only islands animate, not prose (moving text hurts reading).
+- **Prerequisite map.** `/prerequisites/`, a layered graph laid out at build time (longest-path
+  depth, one barycenter pass). Concept links go to Wikipedia as a neutral first stop. The list
+  below the graph is the accessible version.
+- **Trailing slashes.** `url()` now emits `riemann/` etc. The dev server 404'd on
+  `/prerequisites` without a slash, and Pages would redirect anyway.
+- **Callout centering bug** (pre-existing): the callout's own `margin: … 0` overrode the
+  prose column's auto margins. Fixed.
+
 ## Pass 1 — Riemann critique fixes + gamification (2026-12-07)
 
 - **"Break the primes" became "Hide a zero".** The brief asked for a challenge that is

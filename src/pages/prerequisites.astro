@@ -1,0 +1,315 @@
+---
+// Prerequisite map: background ideas (left) feeding the seven problems
+// (right). Laid out at build time as a layered graph; hovering or focusing
+// a node lights up everything it depends on and everything that uses it.
+import { getCollection } from 'astro:content';
+import Base from '~/layouts/Base.astro';
+import { problems } from '~/data/problems';
+import { CONCEPTS, PROBLEM_NEEDS, ancestors, depths } from '~/data/prereqs';
+import { url } from '~/lib/url';
+
+const available = new Set((await getCollection('chapters')).map((c) => c.id));
+const depth = depths();
+const maxD = Math.max(...depth.values()) + 1;
+const SHORT: Record<string, string> = {
+  bsd: 'Birch–Swinnerton-Dyer',
+  'yang-mills': 'Yang–Mills mass gap',
+};
+const COLW = 232;
+const NODEW = 176;
+const ROWH = 62;
+
+interface Node {
+  id: string;
+  label: string;
+  col: number;
+  x: number;
+  y: number;
+  kind: 'concept' | 'problem';
+  href?: string;
+  external?: boolean;
+  blurb?: string;
+  needs: string[];
+}
+
+// Columns: concepts by depth, then problems. Order each column by the mean
+// row of its parents (one barycenter pass) to reduce crossings.
+const cols: string[][] = Array.from({ length: maxD + 1 }, () => []);
+for (const c of CONCEPTS) cols[depth.get(c.id)!].push(c.id);
+for (const p of problems) cols[maxD].push(p.slug);
+const needsOf = (id: string) => CONCEPTS.find((c) => c.id === id)?.needs ?? PROBLEM_NEEDS[id] ?? [];
+const rowOf = new Map<string, number>();
+cols.forEach((col, ci) => {
+  if (ci > 0) {
+    const bary = (id: string) => {
+      const ps = needsOf(id).map((n) => rowOf.get(n) ?? 0);
+      return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 0;
+    };
+    col.sort((a, b) => bary(a) - bary(b));
+  }
+  const offset = (Math.max(...cols.map((c) => c.length)) - col.length) / 2;
+  col.forEach((id, i) => rowOf.set(id, i + offset));
+});
+
+const nodes: Node[] = [];
+cols.forEach((col, ci) =>
+  col.forEach((id) => {
+    const x = 20 + ci * COLW;
+    const y = 30 + rowOf.get(id)! * ROWH;
+    const c = CONCEPTS.find((k) => k.id === id);
+    if (c)
+      nodes.push({ id, label: c.name, col: ci, x, y, kind: 'concept', href: c.wiki, external: true, blurb: c.blurb, needs: c.needs });
+    else {
+      const p = problems.find((q) => q.slug === id)!;
+      nodes.push({
+        id,
+        label: SHORT[id] ?? p.title.replace(/^The /, ''),
+        col: ci,
+        x,
+        y,
+        kind: 'problem',
+        href: available.has(id) ? url(id) : undefined,
+        needs: PROBLEM_NEEDS[id],
+      });
+    }
+  }),
+);
+const byId = new Map(nodes.map((n) => [n.id, n]));
+const edges = nodes.flatMap((n) => n.needs.map((m) => ({ a: m, b: n.id })));
+// Related set for highlighting: ancestors and descendants.
+const rel = (id: string) => {
+  const up = ancestors(needsOf(id));
+  const down = nodes.filter((n) => ancestors(needsOf(n.id)).has(id)).map((n) => n.id);
+  return [id, ...up, ...down];
+};
+const W = 20 + maxD * COLW + NODEW + 20;
+const H = 30 + Math.max(...cols.map((c) => c.length)) * ROWH;
+const path = (a: Node, b: Node) => {
+  const x1 = a.x + NODEW;
+  const y1 = a.y + 20;
+  const x2 = b.x;
+  const y2 = b.y + 20;
+  const mx = (x1 + x2) / 2;
+  return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+};
+---
+
+<Base
+  title="Prerequisite map"
+  description="Which background ideas each Millennium Prize Problem builds on, as an interactive map."
+>
+  <section class="intro">
+    <p class="kicker">Before you dive in</p>
+    <h1>Prerequisite map</h1>
+    <p class="lede">
+      Each problem rests on a few big ideas, and each idea rests on others. Hover or tab to a node
+      to light up everything it depends on and everything that uses it. The chapters introduce what
+      they need as they go; the map shows where to read more.
+    </p>
+  </section>
+
+  <div class="map-wrap">
+    <svg viewBox={`0 0 ${W} ${H}`} class="map" role="group" aria-label="Prerequisite graph">
+      <g class="edges" aria-hidden="true">
+        {
+          edges.map((e) => (
+            <path d={path(byId.get(e.a)!, byId.get(e.b)!)} data-a={e.a} data-b={e.b} />
+          ))
+        }
+      </g>
+      {
+        nodes.map((n) => {
+          const body = (
+            <>
+              <rect x={n.x} y={n.y} width={NODEW} height={40} rx={8} />
+              <text x={n.x + 12} y={n.y + 25}>
+                {n.label}
+              </text>
+            </>
+          );
+          return n.href ? (
+            <a
+              href={n.href}
+              class:list={['node', n.kind, { soon: n.kind === 'problem' && !available.has(n.id) }]}
+              data-id={n.id}
+              data-rel={rel(n.id).join(' ')}
+              {...(n.external ? { target: '_blank', rel: 'noopener' } : {})}
+            >
+              <title>{n.blurb ? `${n.label}: ${n.blurb}` : n.label}</title>
+              {body}
+            </a>
+          ) : (
+            <g
+              class:list={['node', n.kind, 'soon']}
+              data-id={n.id}
+              data-rel={rel(n.id).join(' ')}
+              tabindex="0"
+            >
+              <title>{`${n.label} (chapter in progress)`}</title>
+              {body}
+            </g>
+          );
+        })
+      }
+    </svg>
+  </div>
+
+  <section class="list">
+    <h2>By problem</h2>
+    <ul>
+      {
+        problems.map((p) => {
+          const need = [...ancestors(PROBLEM_NEEDS[p.slug])].sort(
+            (a, b) => (depth.get(a) ?? 0) - (depth.get(b) ?? 0),
+          );
+          return (
+            <li>
+              {available.has(p.slug) ? <a href={url(p.slug)}>{p.title}</a> : <span>{p.title}</span>}
+              <span class="needs">
+                {' '}
+                builds on{' '}
+                {need.map((id, i) => {
+                  const c = CONCEPTS.find((k) => k.id === id)!;
+                  return (
+                    <>
+                      {i > 0 && ', '}
+                      <a href={c.wiki}>{c.name.toLowerCase()}</a>
+                    </>
+                  );
+                })}
+                .
+              </span>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+</Base>
+
+<script>
+  const svg = document.querySelector<SVGSVGElement>('svg.map');
+  if (svg) {
+    const set = (id: string | null) => {
+      const rel = id ? new Set(svg.querySelector<SVGElement>(`[data-id="${id}"]`)?.dataset.rel?.split(' ')) : null;
+      svg.classList.toggle('focus', !!rel);
+      svg.querySelectorAll<SVGElement>('.node').forEach((n) => n.classList.toggle('lit', !!rel?.has(n.dataset.id!)));
+      svg.querySelectorAll<SVGPathElement>('.edges path').forEach((e) =>
+        e.classList.toggle('lit', !!rel?.has(e.dataset.a!) && !!rel?.has(e.dataset.b!)),
+      );
+    };
+    svg.querySelectorAll<SVGElement>('.node').forEach((n) => {
+      n.addEventListener('mouseenter', () => set(n.dataset.id!));
+      n.addEventListener('focus', () => set(n.dataset.id!));
+      n.addEventListener('mouseleave', () => set(null));
+      n.addEventListener('blur', () => set(null));
+    });
+  }
+</script>
+
+<style>
+  .intro {
+    max-width: var(--wide);
+    margin: var(--space-6) auto var(--space-5);
+    padding: 0 var(--space-4);
+  }
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .intro h1 {
+    margin-top: var(--space-2);
+  }
+  .lede {
+    max-width: var(--measure);
+    margin-top: var(--space-3);
+    color: var(--ink-muted);
+  }
+  .map-wrap {
+    max-width: var(--wide);
+    margin: 0 auto;
+    padding: 0 var(--space-4);
+    overflow-x: auto;
+  }
+  .map {
+    display: block;
+    width: 100%;
+    min-width: 760px;
+    height: auto;
+    font-family: var(--font-sans);
+  }
+  .edges path {
+    fill: none;
+    stroke: var(--rule);
+    stroke-width: 1.4;
+    transition: stroke var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+  }
+  .node rect {
+    fill: var(--bg-raised);
+    stroke: var(--rule);
+    transition: stroke var(--dur-1) var(--ease), fill var(--dur-1) var(--ease);
+  }
+  .node text {
+    fill: var(--ink);
+    font-size: 14px;
+  }
+  .node.problem rect {
+    stroke: color-mix(in oklab, var(--gold) 55%, var(--rule));
+  }
+  .node.problem text {
+    font-family: var(--font-serif);
+    font-size: 15.5px;
+  }
+  .node.soon text {
+    fill: var(--ink-muted);
+  }
+  .node {
+    cursor: pointer;
+    outline: none;
+  }
+  .node:focus-visible rect {
+    stroke: var(--gold);
+    stroke-width: 2;
+  }
+  .map.focus .node:not(.lit),
+  .map.focus .edges path:not(.lit) {
+    opacity: 0.25;
+  }
+  .node.lit rect {
+    stroke: var(--teal);
+    fill: color-mix(in oklab, var(--teal) 14%, var(--bg-raised));
+  }
+  .node.problem.lit rect {
+    stroke: var(--gold);
+    fill: color-mix(in oklab, var(--gold) 14%, var(--bg-raised));
+  }
+  .edges path.lit {
+    stroke: var(--teal);
+    stroke-width: 2;
+  }
+  .node,
+  .edges path {
+    transition: opacity var(--dur-1) var(--ease);
+  }
+  .list {
+    max-width: var(--measure);
+    margin: var(--space-6) auto 0;
+    padding: 0 var(--space-4);
+  }
+  .list ul {
+    margin-top: var(--space-3);
+    padding-left: 1.2em;
+  }
+  .list li + li {
+    margin-top: var(--space-2);
+  }
+  .needs {
+    color: var(--ink-muted);
+  }
+  .needs a {
+    color: var(--ink-muted);
+  }
+</style>

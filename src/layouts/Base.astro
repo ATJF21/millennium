@@ -32,6 +32,9 @@ const fullTitle = title === 'The Seven' ? title : `${title} · The Seven`;
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <a class="wordmark" href={url()}>The&nbsp;Seven</a>
+      <nav class="site-nav" aria-label="Site">
+        <a href={url('prerequisites')}>Prerequisite map</a>
+      </nav>
     </header>
     <main id="main">
       <slot />
@@ -50,6 +53,18 @@ const fullTitle = title === 'The Seven' ? title : `${title} · The Seven`;
     max-width: var(--wide);
     margin: 0 auto;
     padding: var(--space-4) var(--space-4) 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  .site-nav a {
+    font-size: var(--step--1);
+    color: var(--ink-muted);
+    text-decoration: none;
+  }
+  .site-nav a:hover {
+    color: var(--gold);
   }
   .wordmark {
     font-family: var(--font-serif);
