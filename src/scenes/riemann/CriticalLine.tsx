@@ -82,13 +82,21 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
     const re = new Float64Array(n);
     const im = new Float64Array(n);
     const mag = new Float64Array(n);
+    // Bounding box of the whole path (always including the origin), so the
+    // plane is scaled to the real values instead of clipping them.
+    let x0 = 0, x1 = 0, y0 = 0, y1 = 0, mmax = 0;
     for (let i = 0; i < n; i++) {
       const z = zeta({ re: sigma, im: i * DT });
       re[i] = z.re;
       im[i] = z.im;
       mag[i] = Math.hypot(z.re, z.im);
+      if (z.re < x0) x0 = z.re;
+      if (z.re > x1) x1 = z.re;
+      if (z.im < y0) y0 = z.im;
+      if (z.im > y1) y1 = z.im;
+      if (mag[i] > mmax) mmax = mag[i];
     }
-    return { re, im, mag, n };
+    return { re, im, mag, n, box: { x0, x1, y0, y1 }, mmax };
   }, [sigma]);
 
   const narrow = W < 640;
@@ -104,19 +112,29 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
     const iEnd = Math.min(path.n - 1, Math.floor(T / DT));
 
     // ---- Complex plane
-    const R = 3.2;
-    const side = Math.min(planeBox.w, planeBox.h) - 28;
+    const { x0, x1, y0, y1 } = path.box;
+    const mx = (x0 + x1) / 2;
+    const my = (y0 + y1) / 2;
+    const k = Math.min(
+      (planeBox.w - 36) / Math.max(1e-9, x1 - x0),
+      (planeBox.h - 36) / Math.max(1e-9, y1 - y0),
+    );
     const cxp = planeBox.x + planeBox.w / 2;
     const cyp = planeBox.y + planeBox.h / 2;
-    const k = side / (2 * R);
-    const P = (re: number, im: number): [number, number] => [cxp + re * k, cyp - im * k];
+    const P = (re: number, im: number): [number, number] => [
+      cxp + (re - mx) * k,
+      cyp - (im - my) * k,
+    ];
+    const [ox, oy] = P(0, 0);
+    const [ax0, ay0] = P(x0, y1);
+    const [ax1, ay1] = P(x1, y0);
     g.strokeStyle = alpha(th.rule, 0.9);
     g.lineWidth = 1;
     g.beginPath();
-    g.moveTo(cxp - R * k, cyp);
-    g.lineTo(cxp + R * k, cyp);
-    g.moveTo(cxp, cyp - R * k);
-    g.lineTo(cxp, cyp + R * k);
+    g.moveTo(ax0 - 10, oy);
+    g.lineTo(ax1 + 10, oy);
+    g.moveTo(ox, ay0 - 10);
+    g.lineTo(ox, ay1 + 10);
     g.stroke();
     g.fillStyle = th.inkFaint;
     g.font = `12px ${th.fontSans}`;
@@ -127,7 +145,7 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
     g.strokeStyle = th.teal;
     g.lineWidth = 1.5;
     g.beginPath();
-    g.arc(cxp, cyp, 5, 0, Math.PI * 2);
+    g.arc(ox, oy, 5, 0, Math.PI * 2);
     g.stroke();
 
     if (iEnd > 0) {
@@ -140,13 +158,13 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
         g.lineWidth = 1.6;
         g.beginPath();
         for (let i = a; i <= b; i++) {
-          const [x, y] = P(clampR(path.re[i], R), clampR(path.im[i], R));
+          const [x, y] = P(path.re[i], path.im[i]);
           if (i === a) g.moveTo(x, y);
           else g.lineTo(x, y);
         }
         g.stroke();
       }
-      const [hx, hy] = P(clampR(path.re[iEnd], R), clampR(path.im[iEnd], R));
+      const [hx, hy] = P(path.re[iEnd], path.im[iEnd]);
       g.fillStyle = th.gold;
       g.shadowColor = alpha(th.gold, 0.7);
       g.shadowBlur = 10;
@@ -159,12 +177,13 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
     // ---- |ζ| graph
     const pad = { l: 40, r: 14, t: 26, b: 28 };
     const xs = linear([0, TMAX], [graphBox.x + pad.l, graphBox.x + graphBox.w - pad.r]);
-    const ys = linear([0, 4], [graphBox.y + graphBox.h - pad.b, graphBox.y + pad.t]);
+    const yTop = Math.max(4, Math.ceil(path.mmax));
+    const ys = linear([0, yTop * 1.04], [graphBox.y + graphBox.h - pad.b, graphBox.y + pad.t]);
     drawAxes(g, th, {
       x: xs,
       y: ys,
       xTicks: ticks(0, TMAX, narrow ? 4 : 6),
-      yTicks: [0, 1, 2, 3, 4],
+      yTicks: ticks(0, yTop, 4),
       xLabel: 't',
     });
     g.fillStyle = th.inkFaint;
@@ -180,7 +199,7 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
       g.beginPath();
       for (let i = a; i <= b; i += 2) {
         const x = xs(i * DT);
-        const y = ys(Math.min(4.2, path.mag[i]));
+        const y = ys(path.mag[i]);
         if (i === a) g.moveTo(x, y);
         else g.lineTo(x, y);
       }
@@ -202,7 +221,7 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(xs(T), ys(0));
-    g.lineTo(xs(T), ys(4));
+    g.lineTo(xs(T), ys(yTop));
     g.stroke();
   };
 
@@ -216,6 +235,3 @@ function Inner({ ctx }: { ctx: SceneCtx<typeof params> }) {
   );
 }
 
-function clampR(v: number, R: number) {
-  return Math.max(-R * 1.05, Math.min(R * 1.05, v));
-}
