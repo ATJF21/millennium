@@ -17,7 +17,7 @@ export const STATUS_CHECKED = '2026-12-06';
 
 export const STATUS_LABEL: Record<Status, string> = {
   solved: 'Solved',
-  active: 'Active',
+  active: 'Open · Clay: Active',
   unsolved: 'Unsolved',
 };
 

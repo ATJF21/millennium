@@ -25,6 +25,8 @@
   touch-action: pan-y;
 }
 .scene-hero .scene-stage {
+  /* Keep the whole hero picture above the fold on short laptop screens. */
+  max-height: max(300px, calc(100svh - 380px));
   border-color: transparent;
   background: radial-gradient(120% 90% at 50% 40%, var(--bg-raised), var(--bg-sunken));
 }
@@ -267,6 +269,36 @@
 }
 .scene-footnote::before {
   content: '※ ';
+}
+
+/* Predict-then-reveal panel */
+.predict {
+  max-width: var(--wide);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius);
+}
+.predict-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.predict-row input[type='range'] {
+  flex: 1 1 200px;
+  max-width: 360px;
+  accent-color: var(--gold);
+}
+.predict-guess {
+  font-family: var(--font-mono);
+  min-width: 7ch;
+  color: var(--gold);
+}
+.predict-a:not(:empty) {
+  margin-top: var(--space-2);
+  color: var(--ink-muted);
 }
 
 /* Overlay readout used by canvas scenes that track the pointer */

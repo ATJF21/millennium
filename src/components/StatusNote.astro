@@ -1,0 +1,13 @@
+---
+// Clay status note, placed in the chapter's "why it's hard" section (not the header).
+import Callout from './Callout.astro';
+import { problemBySlug, STATUS_CHECKED } from '~/data/problems';
+interface Props {
+  slug: string;
+}
+const p = problemBySlug(Astro.props.slug)!;
+---
+
+<Callout title="Prize status">
+  {p.statusNote} <span style="color: var(--ink-faint)">Checked {STATUS_CHECKED}.</span>
+</Callout>

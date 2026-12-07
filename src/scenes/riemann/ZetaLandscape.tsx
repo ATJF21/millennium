@@ -57,11 +57,8 @@ export function ZetaLandscape() {
       mobileAspect={4 / 4.6}
       caption={
         <>
-          Every point s of the complex plane gets a color from the value ζ(s). The hue shows its
-          direction (argument) and the bands show its size: each band is one doubling. A{' '}
-          <b>zero</b> is a point where all the colors meet. A <b>pole</b> (at s = 1) is a point
-          where they also meet, but circle the other way. The trivial zeros sit at −2, −4, −6, … on
-          the real line. Every other zero found so far lies on the teal line Re(s) = ½.
+          Each point s is colored by ζ(s): hue is its direction, and each band is one doubling of
+          size. All colors meet at a <b>zero</b>, and circle the other way at the <b>pole</b> s = 1.
         </>
       }
       footnote={

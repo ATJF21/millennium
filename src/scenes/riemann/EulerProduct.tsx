@@ -29,10 +29,9 @@ export function EulerProduct() {
       mobileAspect={4 / 3.8}
       caption={
         <>
-          Blue adds 1/n<sup>s</sup> over <i>every</i> whole number. Gold multiplies
-          1/(1 − p<sup>−s</sup>) over just the <i>primes</i>. They head for the same value, ζ(s).
-          This works because every whole number factors into primes in exactly one way. Slide s
-          down to 1: both blow up, which can only happen if there are infinitely many primes.
+          Blue adds 1/n<sup>s</sup> over every whole number; gold multiplies
+          1/(1 − p<sup>−s</sup>) over just the primes, and both head for ζ(s). Slide s down to 1
+          and both blow up.
         </>
       }
       readout={(ctx) => {

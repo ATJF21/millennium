@@ -51,7 +51,62 @@ function piOf(primes: Uint32Array, x: number): number {
 
 const xOverLog = (x: number) => x / Math.log(x);
 
+// Predict, then reveal: commit to a guess for π(10^6) before seeing it.
+const PI_1E6 = 78498;
+function PredictPi() {
+  const [pos, setPos] = useState(500); // log-slider position 0..1000 over [10^3, 10^6]
+  const [shown, setShown] = useState(false);
+  const guess = Math.round(10 ** (3 + (3 * pos) / 1000));
+  const pct = (v: number) => `${v >= PI_1E6 ? '+' : '−'}${((Math.abs(v - PI_1E6) / PI_1E6) * 100).toFixed(1)}%`;
+  return (
+    <div className="predict">
+      <p className="predict-q">
+        <b>Predict first.</b> Of the numbers up to 1,000,000, how many are prime?
+      </p>
+      <div className="predict-row">
+        <input
+          type="range"
+          min={0}
+          max={1000}
+          value={pos}
+          disabled={shown}
+          aria-label="Your guess for the number of primes below one million"
+          aria-valuetext={guess.toLocaleString('en-US')}
+          onChange={(e) => setPos(Number(e.target.value))}
+        />
+        <output className="predict-guess">{guess.toLocaleString('en-US')}</output>
+        {shown ? (
+          <button type="button" className="btn btn-ghost" onClick={() => setShown(false)}>
+            Guess again
+          </button>
+        ) : (
+          <button type="button" className="btn btn-primary" onClick={() => setShown(true)}>
+            Reveal
+          </button>
+        )}
+      </div>
+      <p className="predict-a" aria-live="polite">
+        {shown && (
+          <>
+            There are <b>78,498</b>. You were off by {pct(guess)}. Gauss’s Li(10⁶) is off by{' '}
+            {pct(Li(1e6))}; x/log x by {pct(1e6 / Math.log(1e6))}. Slide to 1,000,000 below to see it.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 export function PrimeStaircase() {
+  return (
+    <div>
+      <PredictPi />
+      <PrimeStaircaseScene />
+    </div>
+  );
+}
+
+function PrimeStaircaseScene() {
   const primes = usePrimes();
   return (
     <Scene
@@ -61,10 +116,8 @@ export function PrimeStaircase() {
       mobileAspect={4 / 3.6}
       caption={
         <>
-          π(x) counts the primes up to x. Zoom out with the slider: up close it is a jagged
-          staircase, but from far away it follows a smooth curve. Gauss’s guess Li(x) is
-          astonishingly close. Riemann’s R(x) is closer still. Roughly speaking, the Riemann Hypothesis says the
-          leftover error never grows much faster than √x.
+          Up close π(x) is a jagged staircase; zoomed out it hugs a smooth curve, and Gauss’s Li(x)
+          is astonishingly close. Roughly speaking, RH says the gap never grows much faster than √x.
         </>
       }
       footnote={<>π(x) is computed exactly by a sieve up to 10^7. Li and R come from their series.</>}

@@ -3,7 +3,7 @@ import type { CollectionEntry } from 'astro:content';
 import type { MarkdownHeading } from 'astro';
 import Base from './Base.astro';
 import StatusBadge from '~/components/StatusBadge.astro';
-import { problemBySlug, problems, STATUS_CHECKED } from '~/data/problems';
+import { problemBySlug, problems } from '~/data/problems';
 import { url } from '~/lib/url';
 
 interface Props {
@@ -39,10 +39,9 @@ const KIND_LABEL = {
       <StatusBadge status={problem.status} size="md" />
       <h1>{title}</h1>
       <p class="dek">{problem.hook}</p>
-      <p class="status-note">
-        {problem.statusNote} <span class="checked">Status checked {STATUS_CHECKED}.</span>
-      </p>
-      <nav class="toc" aria-label="In this chapter">
+      <details class="toc">
+        <summary>In this chapter</summary>
+        <nav aria-label="In this chapter">
         <ol>
           {
             toc.map((h) => (
@@ -53,7 +52,8 @@ const KIND_LABEL = {
           }
           <li><a href="#further-reading">Further reading</a></li>
         </ol>
-      </nav>
+        </nav>
+      </details>
     </header>
 
     <div class="prose">
@@ -94,30 +94,32 @@ const KIND_LABEL = {
   }
   .chapter-head {
     max-width: var(--measure);
-    margin: var(--space-7) auto var(--space-6);
+    margin: var(--space-5) auto var(--space-4);
   }
   .chapter-head h1 {
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
   }
   .dek {
     font-family: var(--font-serif);
     font-size: var(--step-1);
     color: var(--ink-muted);
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
     line-height: 1.4;
   }
-  .status-note {
-    margin-top: var(--space-4);
-    font-size: var(--step--1);
-    color: var(--ink-muted);
-  }
-  .checked {
-    color: var(--ink-faint);
-  }
   .toc {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--rule);
+    margin-top: var(--space-3);
+    font-size: var(--step--1);
+  }
+  .toc summary {
+    cursor: pointer;
+    color: var(--ink-faint);
+    width: max-content;
+  }
+  .toc summary:hover {
+    color: var(--gold);
+  }
+  .toc ol {
+    margin-top: var(--space-2) !important;
   }
   .toc ol {
     list-style: none;
@@ -177,6 +179,21 @@ const KIND_LABEL = {
     color: var(--gold);
     letter-spacing: 0.1em;
     margin-bottom: var(--space-3);
+  }
+  /* The opening section is the hero: its heading stays for screen readers and
+     the TOC but takes no space, so the picture sits above the fold. */
+  .prose > :global(h2:first-child) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    margin: 0;
+    counter-increment: none;
+  }
+  .prose > :global(h2:first-child ~ astro-island:first-of-type) {
+    margin-top: var(--space-3);
   }
   .prose :global(h3) {
     margin-top: var(--space-7);

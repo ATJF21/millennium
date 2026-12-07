@@ -31,11 +31,8 @@ export function CriticalLine() {
       playable
       caption={
         <>
-          Press play to walk upward along the line Re(s) = σ. The left panel traces the value
-          ζ(σ + it), and the right panel shows its size |ζ|. With σ = ½ the path keeps swinging
-          back through the origin, once for every zero. Nudge σ away from ½ and the path still
-          loops, but now it misses the origin. RH says that this miss happens at every σ ≠ ½ inside the
-          strip, all the way up.
+          Walk up the line Re(s) = σ: left traces ζ(σ + it), right shows |ζ|. At σ = ½ the path
+          passes through the origin once per zero; nudge σ away and it misses.
         </>
       }
       footnote={<>Exact values of ζ, sampled every 0.01 in t. Teal dots mark the known zeros.</>}
