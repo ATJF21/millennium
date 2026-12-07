@@ -1,6 +1,6 @@
 ---
-// Interim home page: the full version (intro on the Clay Institute, final
-// tile design) comes in the last phase. Chapters not yet written render as
+// Home: intro, the seven tiles (each with a live animated emblem), and
+// per-chapter challenge progress. Chapters not yet written render as
 // non-link tiles.
 import { getCollection } from 'astro:content';
 import Base from '~/layouts/Base.astro';
@@ -10,6 +10,8 @@ import { CHALLENGES } from '~/data/challenges';
 import { url } from '~/lib/url';
 
 const available = new Set((await getCollection('chapters')).map((c) => c.id));
+const first = problems.find((p) => available.has(p.slug));
+const solved = problems.filter((p) => p.status === 'solved').length;
 ---
 
 <Base
@@ -17,12 +19,25 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
   description="Interactive, intuition-first explanations of the seven Clay Millennium Prize Problems."
 >
   <section class="intro">
+    <p class="kicker">The Millennium Prize Problems, made playable</p>
     <h1>The Seven</h1>
     <p class="lede">
       In 2000 the Clay Mathematics Institute named seven problems and offered a million dollars for
-      each solution. One has been solved. These pages try to make every one of them feel
-      understandable, with pictures you can play with before the formulas show up.
+      each solution. These pages try to make every one of them feel understandable, with pictures
+      you can play with before the formulas show up.
     </p>
+    <dl class="stats">
+      <div><dt>Problems</dt><dd>7</dd></div>
+      <div><dt>Prize each</dt><dd>$1M</dd></div>
+      <div><dt>Solved</dt><dd>{solved}</dd></div>
+    </dl>
+    {
+      first && (
+        <a class="cta" href={url(first.slug)}>
+          Start with {first.title} <span aria-hidden="true">→</span>
+        </a>
+      )
+    }
   </section>
 
   <ul class="tiles" role="list">
@@ -32,7 +47,8 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
         const Tag = live ? 'a' : 'div';
         return (
           <li>
-            <Tag class:list={['tile', { soon: !live }]} href={live ? url(p.slug) : undefined}>
+            <Tag class:list={['tile', p.status, { soon: !live }]} href={live ? url(p.slug) : undefined}>
+              <canvas class="glyph" data-glyph={p.slug} aria-hidden="true" />
               <span class="num">{String(i + 1).padStart(2, '0')}</span>
               <h2>{p.title}</h2>
               <p>{p.hook}</p>
@@ -57,6 +73,7 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
 </Base>
 
 <script>
+  import { mountGlyphs } from '~/scripts/glyphs';
   // Challenge progress from localStorage. Shown only if storage is readable;
   // the page is complete without it.
   import { readProgress } from '~/scenes/core/progress';
@@ -74,31 +91,106 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
   paint();
   window.addEventListener('pageshow', paint);
   window.addEventListener('storage', paint);
+  try {
+    mountGlyphs();
+  } catch {
+    /* emblems are decoration */
+  }
 </script>
 
 <style>
   .intro {
-    max-width: var(--measure);
-    margin: var(--space-7) auto var(--space-6);
+    position: relative;
+    max-width: var(--wide);
+    margin: var(--space-6) auto var(--space-6);
     padding: 0 var(--space-4);
   }
+  .intro::before {
+    content: '';
+    position: absolute;
+    inset: -6rem -2rem auto auto;
+    width: 38rem;
+    height: 28rem;
+    background: radial-gradient(closest-side, rgba(242, 193, 78, 0.1), transparent),
+      radial-gradient(closest-side at 30% 60%, rgba(90, 169, 230, 0.12), transparent);
+    filter: blur(10px);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .intro h1 {
+    margin-top: var(--space-2);
+    font-size: clamp(3rem, 9vw, 5.5rem);
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
   .lede {
+    max-width: var(--measure);
     margin-top: var(--space-4);
     font-family: var(--font-serif);
     font-size: var(--step-1);
     line-height: 1.45;
     color: var(--ink-muted);
   }
+  .stats {
+    display: flex;
+    gap: var(--space-6);
+    margin-top: var(--space-5);
+  }
+  .stats dt {
+    font-size: var(--step--1);
+    color: var(--ink-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .stats dd {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: var(--step-3);
+    color: var(--ink);
+  }
+  .cta {
+    display: inline-flex;
+    gap: 0.5em;
+    align-items: center;
+    margin-top: var(--space-5);
+    padding: 0.7em 1.2em;
+    border-radius: 999px;
+    background: var(--gold);
+    color: var(--bg);
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+  }
+  .cta:hover {
+    color: var(--bg);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 24px rgba(242, 193, 78, 0.25);
+  }
+  .cta span {
+    transition: transform var(--dur-1) var(--ease);
+  }
+  .cta:hover span {
+    transform: translateX(3px);
+  }
+
   .tiles {
     list-style: none;
     max-width: var(--wide);
     margin: 0 auto;
     padding: 0 var(--space-4);
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     gap: var(--space-4);
   }
   .tile {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -109,17 +201,31 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
     background: var(--bg-raised);
     color: var(--ink);
     text-decoration: none;
+    overflow: hidden;
     transition:
       border-color var(--dur-1) var(--ease),
-      transform var(--dur-1) var(--ease);
+      transform var(--dur-1) var(--ease),
+      box-shadow var(--dur-1) var(--ease);
   }
   a.tile:hover {
     border-color: var(--blue);
     color: var(--ink);
-    transform: translateY(-2px);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(90, 169, 230, 0.25);
+  }
+  .glyph {
+    display: block;
+    width: calc(100% + 2 * var(--space-4));
+    height: 120px;
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+    background: linear-gradient(to bottom, var(--bg-sunken), var(--bg-raised));
+    border-bottom: 1px solid var(--rule);
   }
   .tile.soon {
-    opacity: 0.62;
+    opacity: 0.72;
+  }
+  .tile.soon .glyph {
+    filter: saturate(0.7);
   }
   .num {
     font-family: var(--font-mono);
@@ -128,6 +234,7 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
   }
   .tile h2 {
     font-size: var(--step-2);
+    margin-top: calc(-1 * var(--space-2));
   }
   .tile p {
     color: var(--ink-muted);
@@ -137,6 +244,7 @@ const available = new Set((await getCollection('chapters')).map((c) => c.id));
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
   .progress {
