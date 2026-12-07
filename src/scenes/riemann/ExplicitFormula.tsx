@@ -4,17 +4,19 @@
 // staircase is the true ψ(x).
 
 import { useEffect, useMemo, useRef } from 'react';
+import { offLineShift } from '~/lib/math/explicit';
 import zerosData from '~/data/zeta-zeros.json';
 import { psiMain, sampleGrid, zeroWave } from '~/lib/math/explicit';
 import { psiSteps } from '~/lib/math/primes';
 import { Canvas2D } from '../core/Canvas2D';
 import { useFrame } from '../core/hooks';
 import { type SliderSpec, slider } from '../core/params';
-import { drawAxes, linear, polyline, ticks } from '../core/plot';
+import { clamp, drawAxes, linear, polyline, smoothstep, ticks } from '../core/plot';
 import { Scene, type SceneCtx } from '../core/Scene';
 import { alpha, theme } from '../core/theme';
 
 const GAMMA: number[] = zerosData.gamma;
+const HERO_ZEROS = 150;
 const MAX_ZEROS = GAMMA.length;
 
 // "Zero pairs" slider value v means v − 1 zeros (log slider needs min > 0).
@@ -25,7 +27,14 @@ const fullParams = {
     format: (v) => String(Math.round(v) - 1),
   }),
   xmax: slider('x up to', 10, 100, 40, { step: 1, format: (v) => String(Math.round(v)) }),
+  beta: slider('Zero #1 real part β (hypothetical)', 0.5, 0.95, 0.5, {
+    step: 0.01,
+    format: (v) => v.toFixed(2),
+  }),
 };
+
+/** Inset map of the critical strip where zero #1 can be dragged off the line. */
+const INSET = { w: 118, h: 150, gammaMax: 50 };
 
 /** Incrementally maintained Σ_{k<n} wave_k on a fixed grid. */
 class WaveSum {
@@ -55,9 +64,12 @@ interface ViewProps {
   width: number;
   height: number;
   hero?: boolean;
+  /** Real part of zero #1. ½ is the truth; anything else is HYPOTHETICAL. */
+  beta?: number;
+  onBeta?: (b: number) => void;
 }
 
-function ExplicitView({ zerosEased, xmax, width, height, hero }: ViewProps) {
+function ExplicitView({ zerosEased, xmax, width, height, hero, beta = 0.5, onBeta }: ViewProps) {
   const th = theme();
   const pad = hero
     ? { l: 16, r: 16, t: 20, b: 26 }
@@ -112,8 +124,8 @@ function ExplicitView({ zerosEased, xmax, width, height, hero }: ViewProps) {
     ctx.restore();
 
     // True ψ(x) staircase
-    ctx.strokeStyle = alpha(th.gold, hero ? 0.55 : 0.8);
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = alpha(th.gold, hero ? 0.75 : 0.8);
+    ctx.lineWidth = hero ? 3 : 1.5;
     ctx.beginPath();
     ctx.moveTo(xs(0), ys(0));
     let prev = 0;
@@ -130,24 +142,40 @@ function ExplicitView({ zerosEased, xmax, width, height, hero }: ViewProps) {
     const nextG = kInt < MAX_ZEROS ? GAMMA[kInt] : 0;
     const px = new Float64Array(g.length);
     const py = new Float64Array(g.length);
+    const hy = new Float64Array(g.length); // hypothetical curve (zero #1 moved)
+    const moved = beta > 0.5005 && k > 0;
+    const w1 = Math.min(1, k); // zero #1 fades in with the first zero
+    const yClamp = (v: number) => ys(Math.max(-ymax * 0.04, Math.min(ymax, v)));
     for (let i = 0; i < g.length; i++) {
       let v = psiMain(g[i]) - ws.sum[i];
       if (frac > 0 && nextG) v -= frac * zeroWave(g[i], nextG);
       px[i] = xs(g[i]);
-      py[i] = ys(Math.max(-ymax * 0.04, Math.min(ymax, v)));
+      py[i] = yClamp(v);
+      if (moved) hy[i] = yClamp(v + w1 * offLineShift(g[i], beta, GAMMA[0]));
     }
     ctx.save();
     ctx.beginPath();
     ctx.rect(pad.l, pad.t - 4, w - pad.l - pad.r, plotBottom - pad.t + 4);
     ctx.clip();
-    ctx.strokeStyle = th.blue;
+    ctx.strokeStyle = moved ? alpha(th.blue, 0.35) : th.blue;
     ctx.lineWidth = hero ? 2.2 : 1.8;
     ctx.lineJoin = 'round';
     ctx.shadowColor = alpha(th.blue, 0.5);
-    ctx.shadowBlur = hero ? 10 : 6;
+    ctx.shadowBlur = moved ? 0 : hero ? 10 : 6;
     polyline(ctx, px, py);
     ctx.stroke();
+    if (moved) {
+      ctx.strokeStyle = th.rose;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = alpha(th.rose, 0.5);
+      ctx.shadowBlur = 6;
+      polyline(ctx, px, hy);
+      ctx.stroke();
+    }
     ctx.restore();
+
+    if (hero) drawLockOn(ctx, w, h);
+    if (!hero && onBeta) drawInset(ctx, w);
 
     // Legend
     ctx.font = `13px ${th.fontSans}`;
@@ -158,6 +186,7 @@ function ExplicitView({ zerosEased, xmax, width, height, hero }: ViewProps) {
       [th.gold, 'ψ(x): the true prime staircase'],
       [th.blue, `x − (waves from ${kInt + (frac > 0.5 ? 1 : 0)} zeros) − small terms`],
     ];
+    if (moved) items.push([th.rose, `HYPOTHETICAL: zero #1 moved to β = ${beta.toFixed(2)}`]);
     items.forEach(([c, label], i) => {
       const y = pad.t + 10 + i * 20;
       ctx.fillStyle = c;
@@ -197,12 +226,184 @@ function ExplicitView({ zerosEased, xmax, width, height, hero }: ViewProps) {
     }
   };
 
+
+  // ---- Hero ending: magnify x ∈ [6.4, 9.6] (jumps at 7, 8, 9) so the
+  // lock-on is visible even when the curves overlap at full scale.
+  const ZX: [number, number] = [6.4, 9.6];
+  const ZY: [number, number] = [3.6, 8.3];
+  function drawLockOn(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    const a = smoothstep(80, HERO_ZEROS, k);
+    if (a <= 0.01) return;
+    const bw = Math.min(300, w * 0.36);
+    const bh = bw * 0.72;
+    const bx = w - pad.r - bw - 6;
+    const by = h - pad.b - bh - 6;
+    ctx.save();
+    ctx.globalAlpha = a;
+    // source rectangle on the main plot + connectors
+    const sx0 = xs(ZX[0]), sx1 = xs(ZX[1]), sy0 = ys(ZY[1]), sy1 = ys(ZY[0]);
+    ctx.strokeStyle = alpha(th.ink, 0.5);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0);
+    ctx.beginPath();
+    ctx.moveTo(sx1, sy0);
+    ctx.lineTo(bx, by);
+    ctx.moveTo(sx1, sy1);
+    ctx.lineTo(bx, by + bh);
+    ctx.strokeStyle = alpha(th.ink, 0.18);
+    ctx.stroke();
+    ctx.fillStyle = alpha(th.bgSunken, 0.92);
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = alpha(th.ink, 0.5);
+    ctx.strokeRect(bx, by, bw, bh);
+    const zx = linear(ZX, [bx + 8, bx + bw - 8]);
+    const zy = linear(ZY, [by + bh - 8, by + 22]);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx, by, bw, bh);
+    ctx.clip();
+    // true staircase
+    ctx.strokeStyle = th.gold;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let prev = 0;
+    let started = false;
+    for (let i = 0; i < steps.x.length && steps.x[i] <= ZX[1] + 1; i++) {
+      if (steps.x[i] < ZX[0]) {
+        prev = steps.psi[i];
+        continue;
+      }
+      if (!started) {
+        ctx.moveTo(zx(ZX[0]), zy(prev));
+        started = true;
+      }
+      ctx.lineTo(zx(Math.min(ZX[1], steps.x[i])), zy(prev));
+      if (steps.x[i] <= ZX[1]) ctx.lineTo(zx(steps.x[i]), zy(steps.psi[i]));
+      prev = steps.psi[i];
+    }
+    ctx.lineTo(zx(ZX[1]), zy(prev));
+    ctx.stroke();
+    // approximation, sampled densely here
+    ctx.strokeStyle = th.blue;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const n = 260;
+    for (let j = 0; j <= n; j++) {
+      const x = ZX[0] + ((ZX[1] - ZX[0]) * j) / n;
+      let v = psiMain(x);
+      for (let q = 0; q < kInt; q++) v -= zeroWave(x, GAMMA[q]);
+      if (frac > 0 && kInt < MAX_ZEROS) v -= frac * zeroWave(x, GAMMA[kInt]);
+      if (j === 0) ctx.moveTo(zx(x), zy(v));
+      else ctx.lineTo(zx(x), zy(v));
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = th.inkMuted;
+    ctx.font = `12px ${th.fontSans}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('zoom: jumps at 7, 8 and 9', bx + 8, by + 6);
+    ctx.restore();
+  }
+
+  // ---- Inset: the critical strip, with zero #1 draggable (hypothetically)
+  function insetBox(w: number) {
+    return { x: w - pad.r - INSET.w - 8, y: pad.t + 6, w: INSET.w, h: INSET.h };
+  }
+  function drawInset(ctx: CanvasRenderingContext2D, w: number) {
+    const b = insetBox(w);
+    const sx = linear([0, 1], [b.x + 10, b.x + b.w - 10]);
+    const sy = linear([0, INSET.gammaMax], [b.y + b.h - 18, b.y + 22]);
+    ctx.save();
+    ctx.fillStyle = alpha(th.bgSunken, 0.9);
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = th.rule;
+    ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = alpha(th.ink, 0.3);
+    ctx.beginPath();
+    ctx.moveTo(sx(0), sy(0));
+    ctx.lineTo(sx(0), sy(INSET.gammaMax));
+    ctx.moveTo(sx(1), sy(0));
+    ctx.lineTo(sx(1), sy(INSET.gammaMax));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = alpha(th.teal, 0.8);
+    ctx.beginPath();
+    ctx.moveTo(sx(0.5), sy(0));
+    ctx.lineTo(sx(0.5), sy(INSET.gammaMax));
+    ctx.stroke();
+    for (let q = 1; q < GAMMA.length && GAMMA[q] < INSET.gammaMax; q++) {
+      ctx.fillStyle = q < k ? th.teal : alpha(th.teal, 0.35);
+      ctx.beginPath();
+      ctx.arc(sx(0.5), sy(GAMMA[q]), 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const zx = sx(beta), zy = sy(GAMMA[0]);
+    if (beta > 0.5005) {
+      ctx.strokeStyle = alpha(th.teal, 0.5);
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.arc(sx(0.5), zy, 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = beta > 0.5005 ? th.rose : th.teal;
+    ctx.beginPath();
+    ctx.arc(zx, zy, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = th.ink;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(zx, zy, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = th.inkMuted;
+    ctx.font = `11px ${th.fontSans}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('drag zero #1', b.x + b.w / 2, b.y + 5);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('0      ½      1', b.x + b.w / 2, b.y + b.h - 2);
+    ctx.restore();
+  }
+  const dragging = useRef(false);
+  const pickBeta = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const b = insetBox(width);
+    const sx = linear([0, 1], [b.x + 10, b.x + b.w - 10]);
+    return clamp(sx.invert(e.clientX - r.left), 0.5, 0.95);
+  };
+  const nearZero = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const b = insetBox(width);
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  };
+  const pointer = onBeta
+    ? {
+        onPointerDown: (e: React.PointerEvent<HTMLCanvasElement>) => {
+          if (!nearZero(e)) return;
+          dragging.current = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          onBeta(pickBeta(e));
+        },
+        onPointerMove: (e: React.PointerEvent<HTMLCanvasElement>) => {
+          if (dragging.current) onBeta(pickBeta(e));
+          e.currentTarget.style.cursor = dragging.current || nearZero(e) ? 'ew-resize' : 'default';
+        },
+        onPointerUp: () => (dragging.current = false),
+        onPointerCancel: () => (dragging.current = false),
+      }
+    : {};
+
   return (
     <Canvas2D
       width={width}
       height={height}
       draw={draw}
-      label={`The prime staircase psi of x for x up to ${xmax}, in gold, and its reconstruction from ${kInt} zeros of the zeta function, in blue.`}
+      label={`The prime staircase psi of x for x up to ${xmax}, in gold, and its reconstruction from ${kInt} zeros of the zeta function, in blue.${beta > 0.5005 ? ` Hypothetically, zero number 1 is moved to real part ${beta.toFixed(2)}, shown in rose.` : ''}`}
+      style={{ touchAction: onBeta ? 'pan-y' : undefined }}
+      {...pointer}
     />
   );
 }
@@ -233,7 +434,6 @@ function usePlayZeros<P extends { zeros: SliderSpec }>(ctx: SceneCtx<P>, offset:
   );
 }
 
-const HERO_ZEROS = 150;
 const heroParams = {
   zeros: slider('Zeros', 0, HERO_ZEROS, 0, { hidden: true }),
 };
@@ -243,15 +443,14 @@ export function ExplicitFormulaHero() {
     <Scene
       variant="hero"
       params={heroParams}
-      aspect={16 / 8}
+      aspect={16 / 7}
       mobileAspect={4 / 3.4}
       playable
       autoplay
       caption={
         <>
-          The gold staircase climbs by log p at every prime power p<sup>k</sup>. The blue curve
-          starts as a straight line and then adds one wave for each zero of the Riemann zeta
-          function. With enough waves it locks onto every step.
+          Gold: a staircase that steps up at every prime and prime power. Blue: a straight line
+          plus one wave per zero of the zeta function, locking onto gold as zeros are added.
         </>
       }
       actions={(ctx) => [
@@ -303,17 +502,16 @@ export function ExplicitFormulaScene() {
       playable
       caption={
         <>
-          Press play to add zeros one at a time, or drag the slider. Each zero{' '}
-          <i>ρ = ½ + iγ</i> contributes a wave of frequency γ in log x, shown in the bottom strip.
-          Bigger γ means faster wiggles and a smaller amplitude. Their sum, subtracted from x,
-          converges to the staircase.
+          Add zeros with Play or the slider; the strip below shows the newest wave. Then drag zero
+          #1 off the critical line in the inset (or use the β slider) to see what a
+          <b> hypothetical</b> off-line zero would do.
         </>
       }
       footnote={
         <>
-          Exact explicit formula with the first {MAX_ZEROS} zeros, computed in this project to
-          10 decimal places. The leftover wiggles near each jump come from cutting the infinite
-          sum off. They shrink, but never disappear, for any finite number of zeros.
+          Exact explicit formula with the first {MAX_ZEROS} computed zeros. The rose curve is
+          hypothetical: every zero ever computed has β = ½. A real off-line zero would also force a
+          mirror zero at 1 − β, whose smaller wave we leave out.
         </>
       }
       readout={(ctx) => (
@@ -341,6 +539,8 @@ function FullInner({ ctx }: { ctx: SceneCtx<typeof fullParams> }) {
       xmax={ctx.params.xmax}
       width={ctx.width}
       height={ctx.height}
+      beta={ctx.params.beta}
+      onBeta={(b) => ctx.set('beta', Math.round(b * 100) / 100)}
     />
   );
 }
