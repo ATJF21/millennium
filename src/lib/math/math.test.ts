@@ -74,3 +74,52 @@ describe('primes', () => {
     expect(psi.at(-1)).toBeCloseTo(94.0453112293574, 9); // ψ(100) = log lcm(1..100), checked with exact integer lcm
   });
 });
+
+import { forEachPrime, psiErrorBins } from './sieve.ts';
+import { zeroWave, zeroWaveAt, offLineShift } from './explicit.ts';
+
+describe('segmented sieve', () => {
+  it('counts primes like the simple sieve', () => {
+    let n = 0;
+    forEachPrime(10_000_000, () => n++, 1 << 12); // small segments to exercise boundaries
+    expect(n).toBe(664579);
+    let m = 0;
+    forEachPrime(97, () => m++);
+    expect(m).toBe(25);
+  });
+
+  it('normalized ψ error bins contain directly evaluated values', () => {
+    const X = 200_000;
+    const r = psiErrorBins(X, 10, 300);
+    const { x, psi } = psiSteps(X);
+    expect(r.psiAtLimit).toBeCloseTo(psi.at(-1)!, 6);
+    const psiAt = (t: number) => {
+      let lo = 0, hi = x.length; // count jumps ≤ t
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (x[mid] <= t) lo = mid + 1; else hi = mid; }
+      return lo ? psi[lo - 1] : 0;
+    };
+    const L0 = Math.log(10), dl = (Math.log(X) - L0) / 300;
+    for (let i = 0; i < 3000; i++) {
+      const t = 10 * Math.exp(Math.random() * (Math.log(X) - L0));
+      const v = (psiAt(t) - t) / Math.sqrt(t);
+      const b = Math.min(299, Math.floor((Math.log(t) - L0) / dl));
+      expect(v).toBeGreaterThanOrEqual(r.min[b] - 1e-9);
+      expect(v).toBeLessThanOrEqual(r.max[b] + 1e-9);
+    }
+  });
+});
+
+describe('off-line zeros (hypothetical)', () => {
+  it('reduces to the on-line wave at β = 1/2', () => {
+    for (const x of [2.5, 17, 1e4]) {
+      expect(zeroWaveAt(x, 0.5, 21.022)).toBeCloseTo(zeroWave(x, 21.022), 10);
+      expect(offLineShift(x, 0.5, 21.022)).toBeCloseTo(0, 10);
+    }
+  });
+  it('grows exactly like x^β at matching phase', () => {
+    // x2 = x1·e^(2πn/γ) has the same cos/sin(γ log x), so the ratio is (x2/x1)^β exactly.
+    const g = 14.134725141734693, beta = 0.9, x1 = 1e6;
+    const x2 = x1 * Math.exp((2 * Math.PI * 40) / g);
+    expect(zeroWaveAt(x2, beta, g) / zeroWaveAt(x1, beta, g)).toBeCloseTo((x2 / x1) ** beta, 6);
+  });
+});

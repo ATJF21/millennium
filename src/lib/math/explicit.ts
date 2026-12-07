@@ -40,3 +40,30 @@ export function sampleGrid(x0: number, x1: number, gammaMax: number, pxPerUnit: 
   pts.push(x1);
   return Float64Array.from(pts);
 }
+
+/**
+ * Wave from a zero pair β ± iγ with arbitrary real part β (for HYPOTHETICAL
+ * off-line zeros — every computed zero has β = ½):
+ *   x^ρ/ρ + x^ρ̄/ρ̄ = 2 x^β (β cos(γ log x) + γ sin(γ log x)) / (β² + γ²).
+ * Equals zeroWave(x, γ) when β = ½.
+ */
+export function zeroWaveAt(x: number, beta: number, gamma: number): number {
+  const L = Math.log(x);
+  return (
+    (2 * Math.pow(x, beta) * (beta * Math.cos(gamma * L) + gamma * Math.sin(gamma * L))) /
+    (beta * beta + gamma * gamma)
+  );
+}
+
+/**
+ * Change in ψ(x) if the zero ½ + iγ were moved to β + iγ (keeping the
+ * conjugate pair). The functional equation would also force a mirror zero at
+ * 1 − β + iγ; its wave is smaller than √x and we leave it out (stated in the
+ * captions).
+ */
+export function offLineShift(x: number, beta: number, gamma: number): number {
+  return -(zeroWaveAt(x, beta, gamma) - zeroWave(x, gamma));
+}
+
+/** Schoenfeld (1976): if RH holds, |ψ(x) − x| < √x log²x / (8π) for x ≥ 73.2. */
+export const schoenfeldBound = (x: number) => (Math.log(x) ** 2) / (8 * Math.PI);
